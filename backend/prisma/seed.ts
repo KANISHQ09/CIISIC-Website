@@ -2,6 +2,7 @@ import { PrismaClient, Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import * as dotenv from "dotenv";
+import { OFFICIAL_CHALLENGES } from "./official-challenges";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config();
@@ -161,27 +162,6 @@ async function main() {
     password: adminPassword("SEED_CII_ADMIN_PASSWORD"),
   });
 
-  // ─── Institution SPOC ─────────────────────────────────────────────────────
-  // Demo partner account (demo password only applies when the account is first created)
-  const spocUser = await ensureUser({
-    label: "Institution SPOC (demo)",
-    email: "spoc@jlu.edu.in",
-    name: "Dr. Priya Sharma",
-    role: "INSTITUTION_SPOC",
-    password: "Spoc@1234",
-  });
-
-  await prisma.institutionProfile.upsert({
-    where: { userId: spocUser.id },
-    update: {},
-    create: {
-      userId: spocUser.id,
-      institutionId: institutions[0].id,
-      designation: "Associate Professor & CII Cell Coordinator",
-      department: "Management Studies",
-    },
-  });
-
   // ─── Industry SPOC ────────────────────────────────────────────────────────
   // Demo partner account (demo password only applies when the account is first created)
   const industryUser = await ensureUser({
@@ -192,7 +172,7 @@ async function main() {
     password: "Industry@1234",
   });
 
-  const industryProfile = await prisma.industryProfile.upsert({
+  await prisma.industryProfile.upsert({
     where: { userId: industryUser.id },
     update: {},
     create: {
@@ -205,92 +185,48 @@ async function main() {
     },
   });
 
-  // ─── Sample Challenges ────────────────────────────────────────────────────
-  // The samples are published, so they carry a CII approval (by the seeded CII admin)
-  // like any problem approved from the admin dashboard.
+  // ─── Official CII MP 2026 Problem Statements ──────────────────────────────
+  // Published with CII approval (by the seeded CII admin).
+  const now = new Date();
+  const defaultDeadline = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
   const sampleApproval = {
     reviewerId: ciiAdmin.id,
-    reviewedAt: new Date(),
-    reviewRemarks: "Sample problem added with the demo data",
+    reviewedAt: now,
+    reviewRemarks: "Published from official CII MP Student Innovation Challenge 2026 problem statements document.",
   };
-  const challenge1 = await prisma.challenge.upsert({
-    where: { id: "seed-challenge-001" },
-    // Older copies were published without a recorded approval
-    update: sampleApproval,
-    create: {
-      id: "seed-challenge-001",
-      title: "AI-Powered Customer Churn Prediction System",
-      description: `<h2>Overview</h2>
-<p>TechCorp Solutions is facing significant customer churn in its SaaS product. We need an intelligent system that can predict which customers are likely to churn in the next 30–90 days.</p>
-<h2>Background</h2>
-<p>Our product has 50,000+ active users. We have 18 months of behavioral data available including login frequency, feature usage, support tickets, and billing history.</p>`,
-      problemStatement:
-        "Build a machine learning model that predicts customer churn with >80% accuracy using behavioral and transactional data.",
-      domain: "AI_IN_BUSINESS",
-      status: "OPEN",
-      deadline: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000), // 45 days from now
-      budgetRange: "₹50,000 – ₹1,00,000",
-      tags: ["Machine Learning", "Python", "Data Science", "SaaS"],
-      industryProfileId: industryProfile.id,
-      publishedAt: new Date(),
+
+  const seededChallenges = [];
+  for (const ch of OFFICIAL_CHALLENGES) {
+    const data = {
+      title: ch.title,
+      description: ch.description,
+      problemStatement: ch.problemStatement,
+      domain: ch.domain,
+      status: "OPEN" as const,
+      deadline: defaultDeadline,
+      tags: ch.tags,
+      organizationName: ch.organizationName,
+      orgSector: ch.orgSector,
+      orgCity: ch.orgCity,
+      orgState: ch.orgState,
+      referenceCode: ch.referenceCode,
+      submissionSource: "PORTAL",
+      isNewOrganisation: false,
+      additionalNotes: `Official CII MP Student Innovation Challenge 2026 problem statement (${ch.industrySector} | ${ch.orgCity}, ${ch.orgState}).`,
+      publishedAt: now,
       ...sampleApproval,
-    },
-  });
-
-  const challenge2 = await prisma.challenge.upsert({
-    where: { id: "seed-challenge-002" },
-    // Older copies were published without a recorded approval
-    update: sampleApproval,
-    create: {
-      id: "seed-challenge-002",
-      title: "Smart Agriculture Monitoring Dashboard",
-      description: `<h2>Overview</h2>
-<p>We need a web-based dashboard that integrates IoT sensor data from farms to provide real-time monitoring of soil moisture, temperature, humidity, and crop health.</p>`,
-      problemStatement:
-        "Design and develop a React-based dashboard that visualizes real-time agricultural sensor data with alerts and historical trend analysis.",
-      domain: "AGRITECH",
-      status: "OPEN",
-      deadline: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000), // 60 days
-      budgetRange: "₹25,000 – ₹75,000",
-      tags: ["React", "IoT", "Dashboard", "Agriculture", "Data Visualization"],
-      industryProfileId: industryProfile.id,
-      publishedAt: new Date(),
-      ...sampleApproval,
-    },
-  });
-
-  console.log(`✅ Sample challenges created: ${challenge1.title}, ${challenge2.title}`);
-
-  // ─── Sample Solution (submitted by the institution SPOC for its team) ─────
-  await prisma.proposal.upsert({
-    where: { id: "seed-proposal-001" },
-    update: {},
-    create: {
-      id: "seed-proposal-001",
-      challengeId: challenge1.id,
-      institutionId: institutions[0].id,
-      submittedById: spocUser.id,
-      status: "SUBMITTED",
-      title: "Gradient-boosted churn early-warning system",
-      summary:
-        "We propose a gradient-boosted model on 18 months of usage and billing signals, with weekly risk scores surfaced in a lightweight dashboard for the customer success team.",
-      technologiesUsed: ["Python", "XGBoost", "FastAPI", "React"],
-      teamName: "JLU Data Insights Lab",
-      teamLead: {
-        name: "Arjun Verma",
-        email: "arjun.verma@jlu.edu.in",
-        department: "Computer Science & Engineering",
-        yearOfStudy: "3rd Year UG",
+    };
+    const record = await prisma.challenge.upsert({
+      where: { id: ch.id },
+      update: data,
+      create: {
+        id: ch.id,
+        ...data,
       },
-      teamMembers: [{ name: "Neha Tiwari", email: "neha.tiwari@jlu.edu.in", role: "ML Engineer" }],
-      facultyMentor: {
-        name: "Dr. Priya Sharma",
-        designation: "Associate Professor",
-        email: "spoc@jlu.edu.in",
-      },
-    },
-  });
-  console.log("✅ Sample solution created for challenge 1");
+    });
+    seededChallenges.push(record);
+  }
+  console.log(`✅ ${seededChallenges.length} official problem statements seeded`);
 
   // ─── Audit log seeds ──────────────────────────────────────────────────────
   await prisma.auditLog.create({

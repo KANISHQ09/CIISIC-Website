@@ -15,12 +15,15 @@ import {
   fetchPublicIndustries,
   submitPublicProblem, toBackendProblemFields
 } from '../lib/api';
+import { CII_MEMBER_INDUSTRIES } from '../data/ciiMembers';
 import { usePageTitle } from '../lib/usePageTitle';
 import { DocumentAccessNotice, SubmissionDisclaimer } from '../components/common/Notice';
 import { PHONE_VISIBILITY_OPTIONS, PhoneVisibilityField } from '../components/common/PhoneVisibilityField';
 
 /** Dropdown value for an organisation that is not registered on the portal. */
 const OTHER_ORG = 'OTHER';
+/** Dropdown value prefix for an official CII member industry from the directory. */
+const MEMBER_PREFIX = 'MEMBER:';
 /** Dropdown value used when a logged-in industry user submits for their own company. */
 const OWN_ORG = 'SELF';
 
@@ -100,7 +103,6 @@ export const SubmitProblem: React.FC = () => {
   // Public submission: organisation dropdown + result screen
   const [industries, setIndustries] = useState<PublicIndustry[]>([]);
   const [industriesState, setIndustriesState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [orgSearch, setOrgSearch] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [submitted, setSubmitted] = useState<{ referenceCode: string; email: string; title: string } | null>(null);
 
@@ -144,7 +146,8 @@ export const SubmitProblem: React.FC = () => {
   const phoneVisibility = watch('phoneVisibility');
   const documentLink = watch('documentLink');
   const isOtherOrg = orgChoice === OTHER_ORG;
-  const isRegisteredOrg = !!orgChoice && orgChoice !== OTHER_ORG && orgChoice !== OWN_ORG;
+  const isMemberOrg = orgChoice.startsWith(MEMBER_PREFIX);
+  const isRegisteredOrg = !!orgChoice && orgChoice !== OTHER_ORG && orgChoice !== OWN_ORG && !isMemberOrg;
 
   // Load the registered organisations for the dropdown (public visitors only)
   useEffect(() => {
@@ -166,8 +169,12 @@ export const SubmitProblem: React.FC = () => {
     };
   }, [isIndustryUser]);
 
-  const filteredIndustries = industries.filter((org) =>
-    org.companyName.toLowerCase().includes(orgSearch.trim().toLowerCase())
+  // Exclude registered organisations that duplicate a CII member name (case-insensitive)
+  const memberNameSet = new Set(CII_MEMBER_INDUSTRIES.map((n) => n.toLowerCase()));
+  const extraRegisteredIndustries = industries.filter(
+    (org) =>
+      org.companyName.toLowerCase() !== 'tata' &&
+      !memberNameSet.has(org.companyName.toLowerCase())
   );
 
   const handleOrgChoice = (value: string) => {
@@ -175,6 +182,13 @@ export const SubmitProblem: React.FC = () => {
     clearErrors(['companyName', 'industrySector', 'city', 'state']);
     if (value === OTHER_ORG || value === '') {
       setValue('companyName', '');
+      setValue('industrySector', '');
+      setValue('website', '');
+      return;
+    }
+    if (value.startsWith(MEMBER_PREFIX)) {
+      const name = value.slice(MEMBER_PREFIX.length);
+      setValue('companyName', name, { shouldValidate: true });
       setValue('industrySector', '');
       setValue('website', '');
       return;
@@ -194,9 +208,9 @@ export const SubmitProblem: React.FC = () => {
     { number: 4, title: 'Filing & Consent', icon: <ShieldAlert className="h-4.5 w-4.5" /> }
   ];
 
-  // Extra checks for "Other" organisations (fields that are optional otherwise)
+  // Extra checks for "Other" and CII member organisations (fields that are optional otherwise)
   const validateOrganisation = (): boolean => {
-    if (!isOtherOrg) return true;
+    if (!isOtherOrg && !isMemberOrg) return true;
     const values = getValues();
     let valid = true;
     if (!values.city || values.city.trim().length < 2) {
@@ -311,9 +325,9 @@ export const SubmitProblem: React.FC = () => {
       const result = await submitPublicProblem({
         ...toBackendProblemFields(submission),
         industryProfileId: isRegisteredOrg ? data.orgChoice : undefined,
-        organisationName: isOtherOrg ? data.companyName : undefined,
-        orgSector: isOtherOrg ? data.industrySector : undefined,
-        orgWebsite: isOtherOrg ? data.website || undefined : undefined,
+        organisationName: isOtherOrg || isMemberOrg ? data.companyName : undefined,
+        orgSector: isOtherOrg || isMemberOrg ? data.industrySector : undefined,
+        orgWebsite: isOtherOrg || isMemberOrg ? data.website || undefined : undefined,
         orgCity: data.city || undefined,
         orgState: data.state || undefined,
         orgAddress: data.address || undefined,
@@ -506,15 +520,6 @@ export const SubmitProblem: React.FC = () => {
                       <label htmlFor="orgChoice" className="block text-sm font-bold text-stone-700">
                         Select your organisation <span className="text-red-500">*</span>
                       </label>
-                      {industries.length > 8 && (
-                        <input
-                          type="search"
-                          value={orgSearch}
-                          onChange={(e) => setOrgSearch(e.target.value)}
-                          placeholder="Search registered organisations..."
-                          className="block w-full px-4 py-3 border border-stone-300 rounded-xl text-base text-stone-900 focus:outline-none focus:border-[#063028] focus:ring-2 focus:ring-[#063028]/10 bg-white"
-                        />
-                      )}
                       <select
                         id="orgChoice"
                         value={orgChoice}
@@ -524,17 +529,26 @@ export const SubmitProblem: React.FC = () => {
                         <option value="">
                           {industriesState === 'loading' ? 'Loading organisations...' : '— Choose an organisation —'}
                         </option>
-                        {filteredIndustries.map((org) => (
-                          <option key={org.id} value={org.id}>
-                            {org.companyName}{org.industry ? ` (${org.industry})` : ''}
-                          </option>
-                        ))}
+                        <optgroup label={`CII Member Industries (${CII_MEMBER_INDUSTRIES.length})`}>
+                          {CII_MEMBER_INDUSTRIES.map((name) => (
+                            <option key={name} value={`${MEMBER_PREFIX}${name}`}>
+                              {name}
+                            </option>
+                          ))}
+                        </optgroup>
+                        {extraRegisteredIndustries.length > 0 && (
+                          <optgroup label="Registered Portal Partners">
+                            {extraRegisteredIndustries.map((org) => (
+                              <option key={org.id} value={org.id}>
+                                {org.companyName}{org.industry ? ` (${org.industry})` : ''}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
                         <option value={OTHER_ORG}>Other — my organisation is not listed</option>
                       </select>
                       <p className="text-xs text-stone-500">
-                        {industriesState === 'error'
-                          ? 'We could not load the list of registered organisations. Choose "Other" to continue.'
-                          : 'Registered CII industry partners are listed. Not listed? Choose "Other" and enter your organisation\'s details.'}
+                        Select your organisation from the CII member directory, or choose &quot;Other&quot; to enter your organisation&apos;s details.
                       </p>
                       {errors.orgChoice && <p className="text-sm text-red-600 mt-1">{errors.orgChoice.message}</p>}
                     </div>
@@ -548,13 +562,13 @@ export const SubmitProblem: React.FC = () => {
                     </div>
                   )}
 
-                  {(isOtherOrg || isIndustryUser) && (
+                  {(isOtherOrg || isMemberOrg || isIndustryUser) && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                       <div className="space-y-2">
                         <label className="block text-sm font-bold text-stone-700">
                           Organisation name <span className="text-red-500">*</span>
                         </label>
-                        <input type="text" {...register('companyName')} readOnly={isIndustryUser} className="block w-full px-4 py-3 border border-stone-300 rounded-xl text-base text-stone-900 focus:outline-none focus:border-[#063028] focus:ring-2 focus:ring-[#063028]/10 bg-white read-only:bg-stone-100" />
+                        <input type="text" {...register('companyName')} readOnly={isIndustryUser || isMemberOrg} className="block w-full px-4 py-3 border border-stone-300 rounded-xl text-base text-stone-900 focus:outline-none focus:border-[#063028] focus:ring-2 focus:ring-[#063028]/10 bg-white read-only:bg-stone-100" />
                         {errors.companyName && <p className="text-sm text-red-600 mt-1">{errors.companyName.message}</p>}
                       </div>
 
@@ -566,7 +580,7 @@ export const SubmitProblem: React.FC = () => {
                         {errors.industrySector && <p className="text-sm text-red-600 mt-1">{errors.industrySector.message}</p>}
                       </div>
 
-                      {isOtherOrg && (
+                      {(isOtherOrg || isMemberOrg) && (
                         <>
                           <div className="space-y-2">
                             <label className="block text-sm font-bold text-stone-700">

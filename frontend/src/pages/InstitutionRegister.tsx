@@ -2,8 +2,15 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GraduationCap, Mail, ArrowLeft, ArrowRight, User, Phone, CheckCircle } from 'lucide-react';
 import { ALL_INSTITUTIONS } from '../data/institutions';
+import { CII_MEMBER_INSTITUTIONS } from '../data/ciiMembers';
 import { registerInstitution } from '../lib/api';
 import { PasswordInput } from '../components/common/PasswordInput';
+
+// CII member institutions not already listed under the exact same name in ALL_INSTITUTIONS
+const EXISTING_INSTITUTION_NAMES = new Set(ALL_INSTITUTIONS.map((i) => i.name.toLowerCase()));
+const ADDITIONAL_CII_INSTITUTIONS = CII_MEMBER_INSTITUTIONS.filter(
+  (name) => !EXISTING_INSTITUTION_NAMES.has(name.toLowerCase())
+);
 
 export const InstitutionRegister: React.FC = () => {
 
@@ -34,6 +41,10 @@ export const InstitutionRegister: React.FC = () => {
       const found = ALL_INSTITUTIONS.find(i => i.name === val);
       if (found) {
         setCity(found.city);
+      } else if (/indore/i.test(val)) {
+        setCity('Indore');
+      } else if (/bhopal/i.test(val)) {
+        setCity('Bhopal');
       }
     }
   };
@@ -207,6 +218,15 @@ export const InstitutionRegister: React.FC = () => {
                         </option>
                       ))}
                     </optgroup>
+                    {ADDITIONAL_CII_INSTITUTIONS.length > 0 && (
+                      <optgroup label={`CII Member Institutions (${ADDITIONAL_CII_INSTITUTIONS.length})`}>
+                        {ADDITIONAL_CII_INSTITUTIONS.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                     <option value="__OTHER__">+ Other Institution / University</option>
                   </select>
                 </div>

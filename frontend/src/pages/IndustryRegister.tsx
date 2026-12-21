@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { registerIndustry } from '../lib/api';
 import { PasswordInput } from '../components/common/PasswordInput';
+import { CII_MEMBER_INDUSTRIES } from '../data/ciiMembers';
 
 const INDUSTRY_SECTORS = [
   'Information Technology & Software',
@@ -26,10 +27,21 @@ export const IndustryRegister: React.FC = () => {
 
   // An invitation email from CII links here with ?company=<organisation name>
   const [searchParams] = useSearchParams();
-  const [companyName, setCompanyName] = useState(() => (searchParams.get('company') || '').slice(0, 150));
+  const initialCompany = (searchParams.get('company') || '').trim().slice(0, 150);
+  const matchedMember = initialCompany
+    ? CII_MEMBER_INDUSTRIES.find((name) => name.toLowerCase() === initialCompany.toLowerCase())
+    : undefined;
+  const [selectedCompany, setSelectedCompany] = useState<string>(
+    matchedMember || (initialCompany ? '__OTHER__' : CII_MEMBER_INDUSTRIES[0] || '__OTHER__')
+  );
+  const [customCompanyName, setCustomCompanyName] = useState<string>(
+    matchedMember ? '' : initialCompany
+  );
+  const isCustomCompany = selectedCompany === '__OTHER__';
+  const companyName = isCustomCompany ? customCompanyName : selectedCompany;
   const [industry, setIndustry] = useState(INDUSTRY_SECTORS[0]);
   const [websiteUrl, setWebsiteUrl] = useState('');
-  const [isCIIMember, setIsCIIMember] = useState(true);
+  const [isCIIMember, setIsCIIMember] = useState(!initialCompany || Boolean(matchedMember));
   const [contactPerson, setContactPerson] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -187,23 +199,58 @@ export const IndustryRegister: React.FC = () => {
               </h3>
 
               {/* Company Name */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-1.5">
-                  Enterprise Name *
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
-                    <Building2 className="h-4 w-4" />
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="industry-org-select" className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-1.5">
+                    Enterprise Name *
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
+                      <Building2 className="h-4 w-4" />
+                    </div>
+                    <select
+                      id="industry-org-select"
+                      value={selectedCompany}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSelectedCompany(val);
+                        if (val === '__OTHER__') {
+                          setIsCIIMember(false);
+                        } else {
+                          setIsCIIMember(true);
+                          setCustomCompanyName('');
+                        }
+                      }}
+                      className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:border-[#063028] focus:ring-2 focus:ring-[#063028]/10 bg-white cursor-pointer"
+                    >
+                      <optgroup label={`CII Member Industries (${CII_MEMBER_INDUSTRIES.length})`}>
+                        {CII_MEMBER_INDUSTRIES.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <option value="__OTHER__">+ Other Organisation / Enterprise</option>
+                    </select>
                   </div>
-                  <input
-                    type="text"
-                    required
-                    value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
-                    placeholder="e.g. Tata Motors Ltd, L&T Technology Services"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:border-[#063028] focus:ring-2 focus:ring-[#063028]/10"
-                  />
                 </div>
+
+                {isCustomCompany && (
+                  <div>
+                    <label htmlFor="custom-company-name" className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-1.5">
+                      Enter Enterprise Name *
+                    </label>
+                    <input
+                      id="custom-company-name"
+                      type="text"
+                      required
+                      value={customCompanyName}
+                      onChange={(e) => setCustomCompanyName(e.target.value)}
+                      placeholder="e.g. Acme Engineering Pvt Ltd"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:border-[#063028] focus:ring-2 focus:ring-[#063028]/10"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Industry Sector & Website */}

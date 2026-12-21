@@ -19,7 +19,7 @@ const CellImageCards: React.FC<{ copy?: boolean }> = ({ copy = false }) => (
           to="/ecosystem"
           tabIndex={copy ? -1 : undefined}
           aria-label={`${cell.name} Excellence Cell`}
-          className="flex h-[235px] w-[min(331px,78vw)] items-center justify-center rounded-2xl bg-white "
+          className="flex h-[175px] w-[min(331px,78vw)] items-center justify-center overflow-hidden rounded-2xl bg-white border border-stone-200/80"
         >
           <img
             src={cell.src}
@@ -28,7 +28,7 @@ const CellImageCards: React.FC<{ copy?: boolean }> = ({ copy = false }) => (
             height={1200}
             loading="eager"
             decoding="async"
-            className="h-full w-full object-contain object-center bg-white rounded-bl-2xl"
+            className="h-full w-full object-cover object-center"
           />
         </Link>
       </li>

@@ -11,6 +11,8 @@
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
+    "db:seed-official": "ts-node --project prisma/tsconfig.scripts.json prisma/seed-official-challenges.ts",
+    "db:seed-coordinators": "ts-node --project prisma/tsconfig.scripts.json prisma/seed-cell-coordinators.ts",
     "db:remove-student-data": "ts-node --project prisma/tsconfig.scripts.json prisma/remove-student-data.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset",

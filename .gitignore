@@ -30,3 +30,7 @@ e2e/node_modules/
 e2e/.pgdata/
 e2e/.output/
 backend/.next-e2e/
+
+# Local source spreadsheets and documents
+*.docx
+*.xlsx
